@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modern POS System Prototype</title>
+    <style>
+        /* --- CSS STYLES --- */
+        :root {
+            --primary-color: #3b82f6; /* Blue */
+            --bg-color: #f3f4f6;
+            --sidebar-width: 350px;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            display: flex;
+            height: 100vh;
+            background-color: var(--bg-color);
+        }
+
+        /* Product Grid (Left Side) */
+        .product-section {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .header {
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .category-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .tab {
+            padding: 10px 20px;
+            background: white;
+            border-radius: 20px;
+            cursor: pointer;
+            border: 1px solid #ddd;
+            transition: 0.3s;
+        }
+
+        .tab.active {
+            background-color: var(--primary-color);
+            color: white;
+            border-color: var(--primary-color);
+        }
+
+        .product-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 15px;
+        }
+
+        .product-card {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+            cursor: pointer;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            transition: transform 0.2s;
+        }
+
+        .product-card:hover {
+            transform: translateY(-3px);
+            border: 1px solid var(--primary-color);
+        }
+
+        .price {
+            font-weight: bold;
+            color: var(--primary-color);
+            margin-top: 5px;
+            display: block;
+        }
+
+        /* Cart / Sidebar (Right Side) */
+        .cart-section {
+            width: var(--sidebar-width);
+            background: white;
+            display: flex;
+            flex-direction: column;
+            border-left: 1px solid #ddd;
+            box-shadow: -2px 0 10px rgba(0,0,0,0.05);
+        }
+
+        .cart-header {
+            padding: 20px;
+            border-bottom: 1px solid #eee;
+            background: #f9fafb;
+        }
+
+        .cart-items {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px;
+        }
+
+        .cart-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .item-info h4 { margin: 0; font-size: 14px; }
+        .item-info span { font-size: 12px; color: #666; }
+
+        .qty-controls button {
+            background: #eee;
+            border: none;
+            width: 25px;
+            height: 25px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        .cart-summary {
+            padding: 20px;
+            background: #f9fafb;
+            border-top: 1px solid #ddd;
+        }
+
+        .summary-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+
+        .total {
+            font-size: 20px;
+            font-weight: bold;
+            color: #111;
+        }
+
+        .checkout-btn {
+            width: 100%;
+            padding: 15px;
+            background-color: #10b981; /* Green */
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.3s;
+        }
+
+        .checkout-btn:hover { background-color: #059669; }
+
+        /* Toast Notification */
+        #toast {
+            visibility: hidden;
+            min-width: 250px;
+            background-color: #333;
+            color: #fff;
+            text-align: center;
+            border-radius: 4px;
+            padding: 16px;
+            position: fixed;
+            z-index: 1;
+            left: 50%;
+            bottom: 30px;
+            transform: translateX(-50%);
+        }
+
+        #toast.show { visibility: visible; animation: fadein 0.5s, fadeout 0.5s 2.5s; }
+
+        @keyframes fadein { from {bottom: 0; opacity: 0;} to {bottom: 30px; opacity: 1;} }
+        @keyframes fadeout { from {bottom: 30px; opacity: 1;} to {bottom: 0; opacity: 0;} }
+    </style>
+</head>
+<body>
+
+    <div class="product-section">
+        <div class="header">
+            <h2>🛍️ POS System</h2>
+            <div id="clock">00:00</div>
+        </div>
+
+        <div class="category-tabs">
+            <div class="tab active" onclick="filterCategory('all')">All</div>
+            <div class="tab" onclick="filterCategory('drinks')">☕ Drinks</div>
+            <div class="tab" onclick="filterCategory('food')">🍔 Food</div>
+            <div class="tab" onclick="filterCategory('dessert')">🍰 Dessert</div>
+        </div>
+
+        <div class="product-grid" id="productGrid">
+            </div>
+    </div>
+
+    <div class="cart-section">
+        <div class="cart-header">
+            <h3>Current Order</h3>
+            <small>Order #<span id="orderId">1001</span></small>
+        </div>
+
+        <div class="cart-items" id="cartItems">
+            <p style="text-align:center; color:#999; margin-top:20px;">Cart is empty</p>
+        </div>
+
+        <div class="cart-summary">
+            <div class="summary-row">
+                <span>Subtotal</span>
+                <span id="subtotal">$0.00</span>
+            </div>
+            <div class="summary-row">
+                <span>Tax (10%)</span>
+                <span id="tax">$0.00</span>
+            </div>
+            <div class="summary-row total">
+                <span>Total</span>
+                <span id="total">$0.00</span>
+            </div>
+            <button class="checkout-btn" onclick="processCheckout()">💵 Charge Order</button>
+        </div>
+    </div>
+
+    <div id="toast">Transaction Completed!</div>
+
+    <script>
+        /* --- JAVASCRIPT LOGIC --- */
+        
+        // 1. Mock Database (In a real app, this comes from a Java Backend)
+        const products = [
+            { id: 1, name: "Espresso", price: 3.50, category: "drinks", icon: "☕" },
+            { id: 2, name: "Cappuccino", price: 4.50, category: "drinks", icon: "☕" },
+            { id: 3, name: "Iced Latte", price: 5.00, category: "drinks", icon: "🥤" },
+            { id: 4, name: "Burger", price: 12.00, category: "food", icon: "🍔" },
+            { id: 5, name: "Fries", price: 4.00, category: "food", icon: "🍟" },
+            { id: 6, name: "Sandwich", price: 8.50, category: "food", icon: "🥪" },
+            { id: 7, name: "Cheesecake", price: 6.00, category: "dessert", icon: "🍰" },
+            { id: 8, name: "Donut", price: 2.50, category: "dessert", icon: "🍩" },
+        ];
+
+        let cart = [];
+
+        // 2. Initialize
+        function init() {
+            renderProducts('all');
+            updateClock();
+            setInterval(updateClock, 1000);
+        }
+
+        // 3. Render Products to Grid
+        function renderProducts(category) {
+            const grid = document.getElementById('productGrid');
+            grid.innerHTML = '';
+            
+            const filtered = category === 'all' 
+                ? products 
+                : products.filter(p => p.category === category);
+
+            filtered.forEach(product => {
+                const el = document.createElement('div');
+                el.className = 'product-card';
+                el.onclick = () => addToCart(product);
+                el.innerHTML = `
+                    <div style="font-size: 40px;">${product.icon}</div>
+                    <h4>${product.name}</h4>
+                    <span class="price">$${product.price.toFixed(2)}</span>
+                `;
+                grid.appendChild(el);
+            });
+        }
+
+        // 4. Cart Logic
+        function addToCart(product) {
+            const existingItem = cart.find(item => item.id === product.id);
+            if (existingItem) {
+                existingItem.qty++;
+            } else {
+                cart.push({ ...product, qty: 1 });
+            }
+            renderCart();
+        }
+
+        function updateQty(id, change) {
+            const item = cart.find(i => i.id === id);
+            if (item) {
+                item.qty += change;
+                if (item.qty <= 0) {
+                    cart = cart.filter(i => i.id !== id);
+                }
+            }
+            renderCart();
+        }
+
+        function renderCart() {
+            const container = document.getElementById('cartItems');
+            container.innerHTML = '';
+
+            let subtotal = 0;
+
+            if (cart.length === 0) {
+                container.innerHTML = '<p style="text-align:center; color:#999; margin-top:20px;">Cart is empty</p>';
+            }
+
+            cart.forEach(item => {
+                subtotal += item.price * item.qty;
+                const el = document.createElement('div');
+                el.className = 'cart-item';
+                el.innerHTML = `
+                    <div class="item-info">
+                        <h4>${item.name}</h4>
+                        <span>$${item.price.toFixed(2)} x ${item.qty}</span>
+                    </div>
+                    <div class="qty-controls">
+                        <button onclick="updateQty(${item.id}, -1)">-</button>
+                        <span>${item.qty}</span>
+                        <button onclick="updateQty(${item.id}, 1)">+</button>
+                    </div>
+                `;
+                container.appendChild(el);
+            });
+
+            const tax = subtotal * 0.10;
+            const total = subtotal + tax;
+
+            document.getElementById('subtotal').innerText = `$${subtotal.toFixed(2)}`;
+            document.getElementById('tax').innerText = `$${tax.toFixed(2)}`;
+            document.getElementById('total').innerText = `$${total.toFixed(2)}`;
+        }
+
+        // 5. Checkout Logic (Simulation)
+        function processCheckout() {
+            if (cart.length === 0) {
+                alert("Cart is empty!");
+                return;
+            }
+
+            // Simulate sending data to Java Backend...
+            const toast = document.getElementById("toast");
+            toast.className = "show";
+            setTimeout(() => { toast.className = toast.className.replace("show", ""); }, 3000);
+
+            // Reset
+            cart = [];
+            renderCart();
+            let orderId = document.getElementById('orderId');
+            orderId.innerText = parseInt(orderId.innerText) + 1;
+        }
+
+        // 6. Utility: Category Filters
+        function filterCategory(cat) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            event.target.classList.add('active');
+            renderProducts(cat);
+        }
+
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('clock').innerText = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        }
+
+        init();
+    </script>
+</body>
+</html>
